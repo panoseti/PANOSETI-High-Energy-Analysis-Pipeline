@@ -17,7 +17,7 @@ paths:
   corsika_template: configs/simulation/gamma_pointlike.inp
   # Where everything is written (input cards, CORSIKA files, sim_telarray files, logs,
   # SLURM scripts), see the layout in simulation_tools/run_simulation.py.
-  output_dir: ~/panoseti/simulations/sim_output/gamma_pointlike
+  output_dir: ~/panoseti/simulations/sim_output/gamma_pointlike_v3 # v2: sim_output/gamma_pointlike
   # CORSIKA files for the simtel stage (sim_telarray only), as a glob. null = this
   # production's own <output_dir>/corsika/*.corsika.zst.
   corsika_input: null
@@ -43,7 +43,14 @@ production:
 # CORSIKA keyword overrides applied to the template, e.g. NSHOW: 100 or ERANGE: [1E3, 1E5].
 # TELESCOPE takes a list of rows ([x, y, z, r] in cm) and replaces every TELESCOPE line.
 # RUNNR, SEED, TELFIL and DIRECT are set by the pipeline.
-corsika: {}
+corsika:
+  # One photon per bunch: with bypass_optics a bunch lands on one camera point at one wavelength,
+  # so CERSIZ 5 made the pixel signals about 2x more variable than Poisson.
+  CERSIZ: "1."
+  # Cores within 1000 m of the CORSIKA origin, at least 700 m beyond every telescope (Fern, the
+  # farthest, is 290 m from it); 20 uses (was 5 within 500 m) keep the triggered events per shower
+  # about the same over the 4x larger area. VIEWCONE stays 0 (point source).
+  CSCAT: ["20", "1000.E2", "0."]
 
 sim_telarray:
   # Telescope pointing [deg], in sim_telarray's convention (azimuth from north, clockwise).
@@ -59,7 +66,7 @@ sim_telarray:
   wobble_direction: 0.0
   # Output subdirectory under simtel/ and logs/, so reruns with other settings don't
   # overwrite earlier ones.
-  tag: v2 # 10 MHz NSB, discriminator_amplitude 16/9 (sim_telarray config 27f3b75), best focus
+  tag: v3 # v2's sim_telarray settings (10 MHz NSB, discriminator_amplitude 16/9, best focus) on CERSIZ 1, 1000 m showers
   # The lens: CORSIKA's photons go through simulation_tools/trace_photons.py, which traces them
   # through the PANOSETI optical model (simulation_tools/optical_model.py) to the camera, before
   # sim_telarray, whose own optics are skipped (bypass_optics = 1 in its config).
