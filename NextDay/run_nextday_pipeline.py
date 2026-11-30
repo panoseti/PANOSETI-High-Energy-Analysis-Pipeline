@@ -51,7 +51,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from heap import coincidences as coinc
 from heap.parameterize import plot_hillas_histograms
 from heap.make_pedestals import plot_pedestal_mean_over_interval, plot_pedestal_pedvar_intervals, plot_pedvar_histogram
-from heap.process_dataset import discover_runs, identify_source, load_fallback_map, process_dataset, slugify
+from heap.process_dataset import SOURCE_RUN_MAP, discover_runs, identify_source, load_fallback_map, process_dataset, slugify
 
 
 # A run directory can hold multiple data products per module (dp_ph1024, dp_ph256,
@@ -333,17 +333,13 @@ def process_telescope_datasets(telescope_map, raw_dir, date_out_dir, colors, ima
     event_preview_min_pixels: minimum surviving (post-cleaning) pixels for an event to be
         included in the returned telescope_events (N_pix >= event_preview_min_pixels).
 
-    Looks for <raw_dir>/source_run_map.json as a fallback map for identify_source()/
+    Uses configs/analysis/source_run_map.yaml as the fallback map for identify_source()/
     identify_flip_side() (see process_dataset.load_fallback_map()).
 
     Returns {telescope_name: (timestamps, cleaned_images, raw_images)}, concatenated across every
     source in chronological order - build_event_preview() samples coincident events from these.
     Held in memory only; nothing extra is read from or saved to raw_dir for this.
     """
-    fallback_map_path = raw_dir / "source_run_map.json"
-    if not fallback_map_path.exists():
-        fallback_map_path = None
-
     telescope_events = {}
 
     for module, info in telescope_map.items():
@@ -356,7 +352,7 @@ def process_telescope_datasets(telescope_map, raw_dir, date_out_dir, colors, ima
         try:
             results = process_dataset(
                 raw_dir, date_out_dir / name, module_pattern, name,
-                fallback_map_path=fallback_map_path, rate_cut=info.get("rate_cut", 3),
+                fallback_map_path=SOURCE_RUN_MAP, rate_cut=info.get("rate_cut", 3),
                 image_threshold=image_threshold, border_threshold=border_threshold,
             )
         except Exception as e:
@@ -772,8 +768,7 @@ def main():
     hillas_telescopes = build_hillas_plots(telescope_map, out_dir, colors, event_preview_min_pixels)
     build_event_preview(telescope_events, out_dir, manifest, image_threshold, border_threshold)
 
-    fallback_map_path = raw_dir / "source_run_map.json"
-    fallback_map = load_fallback_map(fallback_map_path) if fallback_map_path.exists() else None
+    fallback_map = load_fallback_map(SOURCE_RUN_MAP)
     for run_dir, run_manifest in zip(runs, manifest["runs"]):
         if run_manifest.get("error"):
             continue
