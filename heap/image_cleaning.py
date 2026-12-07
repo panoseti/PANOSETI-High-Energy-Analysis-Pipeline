@@ -29,33 +29,25 @@ def _neighbors(arr):
     return [p[1 + dy: h + 1 + dy, 1 + dx: w + 1 + dx] for dy, dx in _NEIGHBOR_DIRECTIONS]
 
 def _remove_pairs(mask, border_mask):
-    # Remove 2-pixel image/border pairs.
-    # Checked from both directions (from both pixels).
+    # Remove isolated 2-pixel image/border pairs: an image pixel and a border pixel touching
+    # each other, neither touching any other surviving pixel. A border pixel hanging off a
+    # bigger island (e.g. diagonally off its corner) is not a pair: it and the island stay.
+    # Image/image pairs are kept.
     # Returns a boolean mask.
 
-    neighbor_arrays = _neighbors(mask)
-    neighbor_count = sum(neighbor_arrays)
-    border_neighbor_count = sum(_neighbors(border_mask))
-    image_mask = mask & (~border_mask)
+    neighbor_count = sum(_neighbors(mask))
+    # pixels with exactly one surviving neighbor
+    lone = mask & (neighbor_count == 1)
+    # how many of each pixel's neighbors are lone, and how many are lone border pixels
+    lone_neighbor_count = sum(_neighbors(lone))
+    lone_border_neighbor_count = sum(_neighbors(lone & border_mask))
 
-    # a border pixel whose only neighbor (of either type) is this one lone pixel
-    lone_border = border_mask & (neighbor_count == 1)
-    # an image pixel whose only neighbor is a lone border pixel
-    lone_image = image_mask & (neighbor_count == 1) & (border_neighbor_count == 1)
-    pair_pixel = lone_border | lone_image
+    # a lone pixel whose only neighbor is lone too is half of an isolated pair; drop the pair
+    # if one of its two pixels is a border pixel (the other is then an image pixel, since a
+    # border pixel needs an image neighbor)
+    pair_pixel = lone & (lone_neighbor_count == 1) & (border_mask | (lone_border_neighbor_count == 1))
 
-    # find the lone neighbor of each pair pixel, so it gets removed too
-    pair_neighbor = np.zeros_like(mask)
-    if pair_pixel.any():
-        for (dy, dx), n_arr in zip(_NEIGHBOR_DIRECTIONS, neighbor_arrays):
-            pair_dir = pair_pixel & (n_arr != 0)
-            pair_neighbor |= _shifted(pair_dir, -dy, -dx)
-
-    clean_mask = mask.copy()
-    clean_mask[pair_pixel] = False
-    clean_mask[pair_neighbor] = False
-
-    return clean_mask
+    return mask & ~pair_pixel
 
 def _remove_isolated(mask):
     # Remove pixels with zero surviving neighbor/
