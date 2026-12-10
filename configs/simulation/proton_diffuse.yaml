@@ -38,8 +38,8 @@ production:
   mode: files
   # CORSIKA run numbers first_run ... first_run + n_runs - 1 (CORSIKA allows up to 999999).
   first_run: 1
-  # 1100 runs x 50 showers: ~18 h on venus (128 tasks at once, ~110-160 s per shower at E^-2)
-  n_runs: 1100
+  # 5000 runs x 50 showers, ~8 CPU-h each
+  n_runs: 5000
   # Base seed: every run's CORSIKA and sim_telarray seeds are derived from (seed, run number).
   seed: 41812
 
@@ -96,7 +96,7 @@ slurm:
   time: "7-00:00:00"
   mem: 4G
   # Maximum number of array tasks running at once (null = no limit).
-  max_concurrent: 128 # venus runs at most 128 single-CPU tasks (whole-core allocation)
+  max_concurrent: 128
   # Email for SLURM notifications (null = none), and which events to send, e.g. END,FAIL
   # (once for the whole array) or END,FAIL,ARRAY_TASKS (once per task).
   mail_user: Nikolas.Korzoun@ruhr-uni-bochum.de

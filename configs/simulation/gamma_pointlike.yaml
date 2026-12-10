@@ -17,7 +17,7 @@ paths:
   corsika_template: configs/simulation/gamma_pointlike.inp
   # Where everything is written (input cards, CORSIKA files, sim_telarray files, logs,
   # SLURM scripts), see the layout in simulation_tools/run_simulation.py.
-  output_dir: ~/panoseti/simulations/sim_output/gamma_pointlike/v3
+  output_dir: ~/panoseti/simulations/sim_output/gamma_pointlike/v4
   # CORSIKA files for the simtel stage (sim_telarray only), as a glob. null = this
   # production's own <output_dir>/corsika/*.corsika.zst.
   corsika_input: null
@@ -36,9 +36,10 @@ production:
   mode: files
   # CORSIKA run numbers first_run ... first_run + n_runs - 1 (CORSIKA allows up to 999999).
   first_run: 1
+  # 1000 runs x 50 showers
   n_runs: 1000
   # Base seed: every run's CORSIKA and sim_telarray seeds are derived from (seed, run number).
-  seed: 31812
+  seed: 41813 # not 41812 of the protons, so the runs do not share random streams
 
 # CORSIKA keyword overrides applied to the template, e.g. NSHOW: 100 or ERANGE: [1E3, 1E5].
 # TELESCOPE takes a list of rows ([x, y, z, r] in cm) and replaces every TELESCOPE line.
@@ -59,7 +60,7 @@ sim_telarray:
   wobble_direction: 0.0
   # Output subdirectory under simtel/ and logs/, so reruns with other settings don't
   # overwrite earlier ones.
-  tag: v3 # v2's sim_telarray settings (10 MHz NSB, discriminator_amplitude 16/9, best focus) on CERSIZ 1, 1000 m showers
+  tag: v4 # 10 MHz NSB, discriminator_amplitude 16/9, best focus; altitude 1700 m, z = 0 telescopes, E^-2, 800 m cores
   # The lens: CORSIKA's photons go through simulation_tools/trace_photons.py, which traces them
   # through the PANOSETI optical model (simulation_tools/optical_model.py) to the camera, before
   # sim_telarray, whose own optics are skipped (bypass_optics = 1 in its config).
@@ -93,7 +94,7 @@ slurm:
   time: "7-00:00:00"
   mem: 4G
   # Maximum number of array tasks running at once (null = no limit).
-  max_concurrent: 1000
+  max_concurrent: 128
   # Email for SLURM notifications (null = none), and which events to send, e.g. END,FAIL
   # (once for the whole array) or END,FAIL,ARRAY_TASKS (once per task).
   mail_user: Nikolas.Korzoun@ruhr-uni-bochum.de
