@@ -17,7 +17,7 @@ paths:
   corsika_template: configs/simulation/proton_diffuse.inp
   # Where everything is written (input cards, CORSIKA files, sim_telarray files, logs,
   # SLURM scripts), see the layout in simulation_tools/run_simulation.py.
-  output_dir: ~/panoseti/simulations/sim_output/proton_diffuse_v4
+  output_dir: ~/panoseti/simulations/sim_output/proton_diffuse/v4
   # CORSIKA files for the simtel stage (sim_telarray only), as a glob. null = this
   # production's own <output_dir>/corsika/*.corsika.zst.
   corsika_input: null
