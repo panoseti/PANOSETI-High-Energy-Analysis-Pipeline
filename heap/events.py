@@ -499,6 +499,7 @@ def build_array_events(
         pointing_overrides: dict = None,
         plotting: bool = False,
         timing_bin_width: float = TIMING_BIN_WIDTH,
+        singles: bool = False,
 ):
     """
     load_camera_frames() then build_events(). Adds a Date column holding date, and each event's run's
@@ -508,6 +509,8 @@ def build_array_events(
     Parameters:
         output_dir, raw_dir, rotate_postflip, rel_tel_efficiency, pointing_corrections, pointing_overrides: see load_camera_frames()
         window, reference, plotting, timing_bin_width: see build_events()
+        singles: also return every image matched into no event (no coincidence, an ambiguous group, or a
+            stretch without timing corrections) as a 1-image event, numbered after the coincidence events
 
     Returns:
         events (see build_events()), {run folder name: SkyCoord} each run's pointing (see run_pointings())
@@ -518,6 +521,16 @@ def build_array_events(
         pointing_overrides=pointing_overrides,
     )
     events = build_events(frames, reference, window=window, plotting=plotting, timing_bin_width=timing_bin_width)
+    if singles and frames:
+        unmatched = pd.concat(frames.values(), ignore_index=True)
+        first = 0
+        if events is not None:
+            matched = events.set_index(["Telescope", "ImageIndex"]).index # ImageIndex is unique per telescope and night
+            unmatched = unmatched[~unmatched.set_index(["Telescope", "ImageIndex"]).index.isin(matched)]
+            first = events.Event.max() + 1
+        unmatched["Event"] = first + np.arange(len(unmatched))
+        events = pd.concat([events, unmatched], ignore_index=True) if events is not None else unmatched
+        events = events if len(events) else None
     if events is not None:
         events.insert(1, "Date", date)
         events.insert(2, "Run", events.pop("Run")) # every image of an event is in the same run, see build_events()
