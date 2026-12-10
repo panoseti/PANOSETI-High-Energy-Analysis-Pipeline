@@ -45,15 +45,7 @@ production:
 # CORSIKA keyword overrides applied to the template, e.g. NSHOW: 100 or ERANGE: [1E3, 1E5].
 # TELESCOPE takes a list of rows ([x, y, z, r] in cm) and replaces every TELESCOPE line.
 # RUNNR, SEED, TELFIL and DIRECT are set by the pipeline.
-corsika:
-  # One photon per bunch: with bypass_optics a bunch lands on one camera point at one wavelength,
-  # so CERSIZ 5 made the pixel signals about 2x more variable than Poisson.
-  CERSIZ: "1."
-  # Cores within 1000 m of the CORSIKA origin, at least 700 m beyond every telescope (Fern, the
-  # farthest, is 290 m from it); 500 m cut off bright showers landing far from the array.
-  CSCAT: ["20", "1000.E2", "0."]
-  # Distant showers are seen up to ~11 deg off axis (parallax); 8 deg cut into the triggered tail.
-  VIEWCONE: ["0.", "15."]
+corsika: {}
 
 sim_telarray:
   # Telescope pointing [deg], in sim_telarray's convention (azimuth from north, clockwise).

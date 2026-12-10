@@ -173,28 +173,32 @@ Image processing of the production in `process_sims.ipynb`, with the same keys a
 | `setup` | shell lines run before the pipeline in each job, e.g. `module load ...` or activating a conda environment |
 
 ## CORSIKA template
-[`configs/corsika.example.inp`](../configs/corsika.example.inp) is a complete CORSIKA card: the 7-telescope layout at `OBSLEV 1650.E2`, 10 gammas per run (`NSHOW 10`) from a 3-100 TeV power law with index -2.7 (`ERANGE 3E3 1E5`, `ESLOPE -2.7`), each used 5 times (`CSCAT 5 500.E2 0.`), and primary directions from a viewing cone around 20 deg zenith angle (`THETAP 20. 20.`, `PHIP 0. 0.`, `VIEWCONE 0. 0.`). Edit it for changes every production shares, and use the config's `corsika` section for per-production ones. For each run the pipeline sets `RUNNR`, the `SEED` lines (as many as the template has) and `TELFIL`; `<output_dir>/inputs/` holds each run's final card.
+[`configs/corsika.example.inp`](../configs/corsika.example.inp) is a complete CORSIKA card: the 7-telescope layout at `OBSLEV 1700.E2`, every telescope at `z = 0` (see Telescope heights), 10 gammas per run (`NSHOW 10`) from a 3-100 TeV power law with index -2.7 (`ERANGE 3E3 1E5`, `ESLOPE -2.7`), each used 20 times (`CSCAT 20 800.E2 0.`), one photon per bunch (`CERSIZ 1.`, see Optics), and primary directions from a viewing cone around 20 deg zenith angle (`THETAP 20. 20.`, `PHIP 0. 0.`, `VIEWCONE 0. 0.`). Each production in `configs/simulation/` has its own card (`<name>.inp`) holding every setting it runs with, so its config's `corsika` section is empty; use that section for a quick change, e.g. `NSHOW: 2` for a test. For each run the pipeline sets `RUNNR`, the `SEED` lines (as many as the template has) and `TELFIL`; `<output_dir>/inputs/` holds each run's final card.
 
 ### Array layout
 ![PANOSETI array layout](array_layout.png)
 
-The template's `TELESCOPE` lines (`x y z r` in cm) place the 7 telescopes in CORSIKA's array frame, x north and y west, with `ARRANG` the angle from magnetic north to that x axis. The plot shows them on the ground, east right and north up; labels are each telescope's (x, y) in m. The shaded circle is where `CSCAT 5 500.E2 0.` throws shower cores: uniformly within 500 m of the array origin (+) (a `0.` second value makes the area a circle of the first value's radius).
+The template's `TELESCOPE` lines (`x y z r` in cm, `z` above `OBSLEV`: see Telescope heights below) place the 7 telescopes in CORSIKA's array frame, x north and y west, with `ARRANG` the angle from magnetic north to that x axis. The plot shows them on the ground, east right and north up; labels are each telescope's (x, y) in m. The shaded circle is where `CSCAT 20 800.E2 0.` throws shower cores: uniformly within 800 m of the array origin (+), at least 428 m beyond every telescope (a `0.` second value makes the area a circle of the first value's radius). `python simulation_tools/plot_array_layout.py` redraws the plot from the template.
 
-`VIEWCONE inner outer` draws each primary's direction uniformly in solid angle between `inner` and `outer` degrees of the cone's axis (`THETAP`/`PHIP`, which must then have equal low and high values). The telescopes point along the axis, offset by `sim_telarray.wobble_offset`, when `sim_telarray.telescope_theta`/`telescope_phi` are `null`, so without a wobble the cone angles are off-axis angles. Set it per production in the config's `corsika` section:
+`VIEWCONE inner outer` draws each primary's direction uniformly in solid angle between `inner` and `outer` degrees of the cone's axis (`THETAP`/`PHIP`, which must then have equal low and high values). The telescopes point along the axis, offset by `sim_telarray.wobble_offset`, when `sim_telarray.telescope_theta`/`telescope_phi` are `null`, so without a wobble the cone angles are off-axis angles. The cards use:
 
 | sample | `VIEWCONE` |
 |---|---|
-| point-source gammas, on-axis or at a wobble offset (`sim_telarray.wobble_offset`/`wobble_direction`) | `[0., 0.]` (the template's default) |
-| diffuse gammas, protons | `[0., 10.]` |
+| point-source gammas, on-axis or at a wobble offset (`sim_telarray.wobble_offset`/`wobble_direction`): the template, `gamma_pointlike.inp` | `VIEWCONE 0. 0.` |
+| diffuse protons and helium: `proton_diffuse.inp`, `helium_diffuse.inp` | `VIEWCONE 0. 15.` |
 
-The 10 deg diffuse cone covers the ~10 deg field of view (corners ~7 deg off-axis) with a few degrees' margin for showers from outside it whose images still reach the camera.
+The 15 deg diffuse cone covers the ~10 deg field of view (corners ~7 deg off-axis) and the showers from outside it whose images still reach the camera: distant showers are seen up to ~11 deg off axis (parallax), and 8 deg would cut into the triggered tail.
 
-Keep `OBSLEV` matched to the PANOSETI config's `altitude` and its atmospheric transmission table (`atm_trans_1650_...` for 1650 m): sim_telarray refuses a table for another altitude, or gives zero transmission below the table's lowest altitude.
+Keep `OBSLEV` matched to sim_telarray's `altitude` and its atmospheric transmission table: sim_telarray refuses a table more than 25 m from its altitude, or gives zero transmission below the table's lowest altitude. sim_telarray ships no table for 1700 m, so the PANOSETI config sets `altitude = 1700` with `atm_trans_1680_1_10_0_0_1680.dat` (the same settings as the 1650 m one).
+
+### Telescope heights
+> [!WARNING]
+> Put `OBSLEV` at the array's height and every telescope at `z = 0` (CORSIKA raises each to `z = r`), not at its true height. CORSIKA's IACT grid pre-check picks the telescopes a photon bunch can hit from where the bunch crosses the observation level, so a telescope far above `OBSLEV` misses the bunches that travel at large angles to the shower direction: with the telescopes 35-49 m above `OBSLEV`, photons more than ~2.5 deg from the shower direction never reach them, so image light more than ~2.5 deg from where the shower direction falls in the camera (the far ends of long images from distant cores) is lost. The telescopes' height differences, up to 14.5 m, are lost with `z = 0`. The template and every production card here do this, at `OBSLEV 1700.E2`, with each telescope's true height in its comment.
 
 ## Optics
 sim_telarray doesn't simulate the lens well enough. CORSIKA's output always goes through `trace_photons.py` on its way to sim_telarray (`trace_photons.py <corsika file> - | sim_telarray ... -`, or after CORSIKA in the same pipe with `mode: pipe`), which traces every photon bunch through the PANOSETI optical model (`optical_model.py`) to the camera:
 * each bunch gets a wavelength, drawn from the Cherenkov spectrum (1/λ²) over CORSIKA's wavelength range (`CWAVLG`), as sim_telarray would otherwise draw it, so the refraction (PMMA's n(λ): the chromatic PSF), the lens's transmission, and sim_telarray's PDE and atmosphere all use the same one
-* its photons are scaled by the lens's (PMMA) transmission at that wavelength, or set to 0 if the lens vignettes it
+* its photons are scaled by the lens's (PMMA) transmission at that wavelength, or set to 0 if the lens vignettes it. Every card has one photon per bunch (`CERSIZ 1.`): a bunch lands on one camera point at one wavelength, so bigger bunches would make the pixel signals more variable than Poisson (about 2x with `CERSIZ 5.`)
 * its position becomes where it lands on the camera; direction, time and emission height are kept (sim_telarray's airmass uses the direction)
 
 sim_telarray then takes the positions as camera positions and skips its own optics (`bypass_optics = 1` in the PANOSETI config; the pipeline checks for `Bypassing optics` in its log). It also points at the zenith whatever it's given, so its events' header and log say zenith: the real pointing is in `<name>.pointing.json`, which `heap.read_simtel.read_run_header()` reads. Camera coordinates are sim_telarray's: +x towards higher altitude, +y towards lower azimuth.

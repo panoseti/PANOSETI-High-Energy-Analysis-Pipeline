@@ -26,8 +26,9 @@ site:
 
 telescopes:
   # module number -> telescope name, rate_cut (spike_cut's trigger-rate threshold, as a multiple of
-  # each file's median trigger rate) and position ([x north, y west, z up] in m, in the frame of the
-  # TELESCOPE lines of configs/corsika.example.inp).
+  # each file's median trigger rate) and position ([x north, y west, z up] in m: x and y as in the
+  # TELESCOPE lines of configs/corsika.example.inp, z above the site height (1650 m); the
+  # simulations put every telescope at z = 0, see "Telescope heights" in simulation_tools/README.md).
   module_250:
     name: Heli
     rate_cut: 3
