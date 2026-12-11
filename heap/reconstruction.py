@@ -7,8 +7,14 @@ Data and simulations are reconstructed by the same functions. They differ only i
 on the sky, which tilted_positions() takes as unit vectors: tilted_frame() for the simulations' alt-az
 cameras, heap.events.sky_frame() for the data's cameras fixed to the sky.
 """
+import warnings
+
 import numpy as np
 import pandas as pd
+
+# images shorter than this have no axis: single-pixel images, whose length is 0 up to rounding (~1e-15); the
+# shortest two-pixel images are ~0.01 deg long
+MIN_AXIS_LENGTH = 1e-6
 
 
 def reconstruct_direction(event):
@@ -39,7 +45,7 @@ def reconstruct_direction(event):
         y.append(tel.y_c)
         phi_rad = tel.phi * np.pi/180
         m.append(np.tan(phi_rad))
-        if(tel.length > 0):
+        if(tel.length > MIN_AXIS_LENGTH):
             l.append(tel.width/tel.length)
         else:
             l.append(1)
@@ -122,7 +128,8 @@ def reconstruct_direction(event):
 
 def reconstruct_directions(array):
     """
-    reconstruct_direction() for every event with 2+ images.
+    reconstruct_direction() for every event with 2+ images. Events whose image pairs all have zero weight (e.g.
+    a single-pixel image, which has no axis, with one other image) are skipped, with one warning counting them.
 
     Parameters:
         array: images passing cuts, see heap.events.apply_cuts()
@@ -131,16 +138,18 @@ def reconstruct_directions(array):
         DataFrame with Event, Date, Run, Xoffset, Yoffset, one row per reconstructed event
     """
     rows = []
+    n_invalid = 0
     for e, event in array.groupby("Event", sort=True):
         # check that there are enough images
         if len(event) < 2:
             continue
         direction = reconstruct_direction(event)
         if direction is None:
-            print("Image weights invalid")
-            print(e)
+            n_invalid += 1
             continue
         rows.append((e, event.iloc[0].Date, event.iloc[0].Run, *direction))
+    if n_invalid:
+        warnings.warn(f"{n_invalid} events with 2+ images skipped: no image pair with a valid weight", stacklevel=2)
 
     return pd.DataFrame(rows, columns=["Event", "Date", "Run", "Xoffset", "Yoffset"])
 
@@ -198,7 +207,7 @@ def reconstruct_cores(array, positions):
     Reconstruct each event's shower core in the plane of tilted_positions(): a shower's image points
     from its source position along the line from the telescope to the core, so the core is where the
     lines through the telescopes along their image axes (phi) cross: the point closest to all of them, each
-    weighted by (size * (1 - width/length))^2.
+    weighted by (size * (1 - width/length))^2 (0 for single-pixel images, which have no axis).
 
     Parameters:
         array: images passing cuts, see heap.events.apply_cuts()
@@ -212,7 +221,8 @@ def reconstruct_cores(array, positions):
     for e, event in array.groupby("Event", sort=True):
         if len(event) < 2:
             continue
-        w = (event["size"] * (1 - event.width / event.length))**2
+        # single-pixel images have no axis, so no weight
+        w = (event["size"] * (1 - event.width / event.length).where(event.length > MIN_AXIS_LENGTH, 0))**2
         core = _least_squares_point(event.tel_x.to_numpy(), event.tel_y.to_numpy(), event.angle.to_numpy(), w.to_numpy())
         if core is not None:
             rows.append((e, *core))

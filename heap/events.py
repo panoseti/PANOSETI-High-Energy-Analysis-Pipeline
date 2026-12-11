@@ -603,7 +603,9 @@ def apply_cuts(
     Parameters:
         df: events from build_events()/build_array_events()
         min_tel: minimum number of telescopes in an event (applied last, to the images passing the other cuts)
-        min_npix: minimum number of pixels in an image
+        min_npix: minimum number of pixels in an image. Images with all their pixels in a line have width 0, and
+            single-pixel images also length 0 up to rounding (no axis): they are kept, and heap.reconstruction
+            gives the single-pixel ones no weight
         telescopes: restrict to these telescopes (default = all)
         cuts: optional {column: (mode, threshold)} image cuts, applied in order, see apply_cut(),
             e.g. {"width": ("nsigma", 0.5), "length": ("value", 1.2)}
@@ -614,7 +616,6 @@ def apply_cuts(
     # remove nans and duplicates
     array = df.dropna(subset=["length", "width", "miss", "distance", "alpha"])
     array = array.drop_duplicates(subset=array.drop(["Telescope", "Event", "ImageIndex"], axis=1))
-    array = array[array["width"] > 0]
 
     # cut by minimum number of pixels in image
     array = array[array.N_pix >= min_npix]

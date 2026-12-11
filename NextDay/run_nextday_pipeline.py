@@ -520,10 +520,9 @@ def build_event_preview(telescope_events, out_dir, manifest, image_threshold, bo
 
 
 def postprocess_df(df, min_pixels):
-    """Drops events with no well-defined Hillas ellipse (missing length/width/miss/distance/alpha,
-    zero width, or fewer than min_pixels surviving pixels) and duplicate rows, ahead of plotting."""
+    """Drops events with no Hillas parameters (missing length/width/miss/distance/alpha), fewer than
+    min_pixels surviving pixels, and duplicate rows, ahead of plotting."""
     df = df.dropna(subset=["length", "width", "miss", "distance", "alpha"])
-    df = df[df["width"] > 0]
     df = df[df.N_pix >= min_pixels]
     df = df.drop_duplicates(subset=df.drop(["Event"], axis=1))
     return df
